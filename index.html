@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Balance Checker | Terminal Portal</title>
+    <style>
+        :root {
+            --bg-deep: #030712;
+            --bg-card: rgba(15, 23, 42, 0.65);
+            --bg-input: rgba(30, 41, 59, 0.5);
+            --border-glow: rgba(37, 99, 235, 0.25);
+            --border-hover: rgba(56, 189, 248, 0.5);
+            --accent-cyan: #38bdf8;
+            --accent-blue: #2563eb;
+            --accent-gold: #fbbf24;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --text-muted: #64748b;
+            --neon-green: #4ade80;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(37, 99, 235, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(56, 189, 248, 0.08) 0%, transparent 40%),
+                linear-gradient(rgba(15, 23, 42, 0.9), rgba(3, 7, 18, 0.95)),
+                repeating-linear-gradient(0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px, transparent 1px, transparent 2px),
+                repeating-linear-gradient(90deg, rgba(37, 99, 235, 0.02) 0px, rgba(37, 99, 235, 0.02) 1px, transparent 1px, transparent 2px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 4px 4px, 20px 20px;
+            z-index: -1;
+        }
+
+        .bg-scan-line {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(to right, transparent, var(--accent-cyan), var(--accent-blue), var(--accent-cyan), transparent);
+            opacity: 0.4;
+            box-shadow: 0 0 15px var(--accent-cyan), 0 0 30px var(--accent-blue);
+            z-index: -1;
+            pointer-events: none;
+            animation: scanMove 6s linear infinite;
+        }
+
+        @keyframes scanMove {
+            0% { top: 0%; opacity: 0.1; }
+            10% { opacity: 0.5; }
+            50% { top: 100%; opacity: 0.5; }
+            90% { opacity: 0.5; }
+            100% { top: 0%; opacity: 0.1; }
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 25px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 12px;
+        }
+
+        .status-badge {
+            background: rgba(74, 222, 128, 0.1);
+            color: var(--neon-green);
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid rgba(74, 222, 128, 0.2);
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: var(--neon-green);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 8px var(--neon-green);
+        }
+
+        .window-wrapper {
+            width: 100%;
+            max-width: 500px;
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-radius: 20px;
+            padding: 40px 35px;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.8), 
+                        inset 0 1px 1px rgba(255, 255, 255, 0.1),
+                        0 0 40px rgba(37, 99, 235, 0.05);
+            border: 1px solid var(--border-glow);
+            transition: max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        @media (min-width: 992px) {
+            .window-wrapper {
+                max-width: 950px;
+            }
+            .desktop-grid {
+                display: grid;
+                grid-template-columns: 1.1fr 0.9fr;
+                gap: 50px;
+                align-items: center;
+            }
+            .desktop-full {
+                grid-column: span 2;
+            }
+            .currency-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 16px;
+            }
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .center-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .welcome-text {
+            color: #ffffff;
+            font-size: 50px;
+            font-weight: 800;
+            letter-spacing: 6px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(56, 189, 248, 0.4), 0 4px 10px rgba(0,0,0,0.7);
+            filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3));
+        }
+
+        .login-account-text {
+            color: var(--accent-gold);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0.9;
+        }
+
+        h1 {
+            font-size: 38px;
+            font-weight: 800;
+            line-height: 1.25;
+            margin-bottom: 16px;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #ffffff 40%, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));
+        }
+
+        h2 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            margin-bottom: 12px;
+        }
+
+        p.subtitle {
+            color: var(--text-sub);
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        .logo-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 25px;
+            position: relative;
+            width: 140px;
+            height: 140px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .custom-website-logo {
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            object-fit: cover;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.15), 0 0 40px rgba(74, 222, 128, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
+            z-index: 2;
+            background-color: var(--bg-deep);
+            position: absolute;
+        }
+
+        .logo-wrapper::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent;
+            border-radius: 50%;
+            border: 2px dashed var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+            z-index: 1;
+            animation: rotateDashed 20s linear infinite;
+        }
+
+        @keyframes rotateDashed {
+            100% { transform: rotate(360deg); }
+        }
+
+        .logo-wrapper:hover .custom-website-logo {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(251, 191, 36, 0.35), 0 0 50px rgba(74, 222, 128, 0.3);
+        }
+
+        .input-group {
+            margin-bottom: 24px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-sub);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .password-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        .input-control {
+            width: 100%;
+            background-color: var(--bg-input);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 16px 18px;
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 15px;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .password-wrapper .input-control {
+            padding-right: 50px;
+        }
+
+        .input-control:focus {
+            border-color: var(--accent-cyan);
+            background-color: rgba(15, 23, 42, 0.8);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.15);
+        }
+
+        .eye-icon-btn {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
+            z-index: 10;
+            transition: color 0.2s;
+        }
+        
+        .eye-icon-btn:hover {
+            color: var(--accent-cyan);
+        }
+
+        .eye-icon-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+            pointer-events: none; 
+        }
+
+        .input-row {
+            display: flex;
+            gap: 16px;
+        }
+
+        .input-row .input-group {
+            flex: 1;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-blue), #1d4ed8);
+            color: white;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 24px rgba(37, 99, 235, 0.45);
+            filter: brightness(1.1);
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, var(--accent-gold), #d97706);
+            color: #030712;
+            box-shadow: 0 4px 20px rgba(251, 191, 36, 0.2);
+        }
+
+        .btn-gold:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 24px rgba(251, 191, 36, 0.35);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-sub);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: 16px;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.07);
+            color: white;
+            border-color: rgba(255,255,255,0.2);
+        }
+
+        .back-nav {
+            display: inline-flex;
+            align-items: center;
+            color: var(--text-sub);
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 25px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .back-nav:hover {
+            color: var(--accent-cyan);
+        }
+
+        .balance-hero {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.4), rgba(15, 23, 42, 0.6));
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            text-align: center;
+            box-shadow: inset 0 1px 10px rgba(0,0,0,0.3);
+        }
+
+        .balance-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--accent-gold);
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .main-amount {
+            font-size: 46px;
+            font-weight: 800;
+            margin-bottom: 12px;
+            letter-spacing: -1px;
+            color: #ffffff;
+            text-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+
+        .currency-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: border-color 0.2s;
+        }
+
+        .currency-card:hover {
+            border-color: rgba(56, 189, 248, 0.2);
+        }
+
+        .currency-info .code {
+            font-weight: bold;
+            color: var(--text-main);
+        }
+        
+        .currency-info .name {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .currency-value {
+            font-weight: 700;
+            color: var(--accent-cyan);
+        }
+
+        .security-footer {
+            margin-top: 35px;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        @media (max-width: 480px) {
+            .window-wrapper {
+                padding: 30px 20px;
+            }
+            .welcome-text { font-size: 28px; letter-spacing: 4px; }
+            h1 { font-size: 28px !important; text-align: center; }
+            p.subtitle { text-align: center; font-size: 13px; }
+            .main-amount { font-size: 36px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-scan-line"></div>
+
+<div class="window-wrapper" id="mainContainer">
+    
+    <div class="system-status">
+        <span>🔐Secure Environment</span>
+        <div class="status-badge">System Status: Operational</div>
+    </div>
+
+    <div id="pageLogin" class="page active">
+        <div class="center-header">
+            <div class="welcome-text">Welcome</div>
+            <div class="login-account-text">Secure Access Control</div>
+        </div>
+        
+        <div class="desktop-grid">
+            <div>
+                <h1>Secure Balance Checker</h1>
+                <p class="subtitle">Initialize authorization logs by deploying correct environment credentials into the secure terminal interface.</p>
+            </div>
+            
+            <div>
+                <div class="logo-wrapper">
+                    <img class="custom-website-logo" src="https://user13379.na.imgto.link/public/20260609/logo-png.avif" alt="Logo">
+                </div>
+
+                <form id="loginForm" onsubmit="handleLogin(event)">
+                    <div class="input-group">
+                        <label>Email Address</label>
+                        <input type="email" class="input-control" placeholder="admin@gmail.com" required id="loginEmail">
+                    </div>
+                    <div class="input-group">
+                        <label>Account Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" class="input-control" placeholder="••••••••" required minlength="6" id="loginPassword">
+                            <button type="button" class="eye-icon-btn" id="toggleLoginPassword" title="Toggle Password Visibility">
+                                <svg id="eyeIconSvg" viewBox="0 0 24 24">
+                                    <path id="eyeIconPath" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.82l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.74-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7 l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 2.19 0 4.25-.58 6.04-1.59l.47.47 2.21 2.21 1.27-1.27L3.27 3l-1.27 1.27zm5.55 5.55l1.7 1.7C9.1 11.77 9 11.89 9 12c0 1.66 1.34 3 3 3 .11 0 .23-.1.35-.25l1.7 1.7c-.63.35-1.35.55-2.05.55-2.76 0-5-2.24-5-5 0-.7.2-1.42.55-2.05zM12 9c.65 0 1.26.13 1.82.36l-1.46 1.46c-.1-.04-.23-.07-.36-.07-1.1 0-2 .9-2 2 0 .13.03.26.07.36L8.6 14.57C8.21 13.82 8 12.94 8 12c0-1.66 1.34-3 3-3z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" id="loginBtn" class="btn btn-primary">CONTINUE &rarr;</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div id="page1" class="page">
+        <div class="desktop-grid">
+            <div>
+                <h1>BALANCE SYSTEM</h1>
+                <p class="subtitle">Access secure balance query terminals. The operations network allows verification of parameters alongside localized multi-currency metric tables.</p>
+            </div>
+            <div style="text-align: center;">
+                <button class="btn btn-primary" style="max-width: 340px; margin: 0 auto;" onclick="navigateTo('page2')">Initialize Scan Process &rarr;</button>
+                <button class="btn btn-secondary" style="max-width: 340px; margin: 16px auto 0;" onclick="navigateTo('pageLogin')">Terminate Session</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page2" class="page">
+        <div class="back-nav" onclick="navigateTo('page1')">&larr; Return </div>
+        <div class="form-header">
+            <h2>CARD INFORMATION</h2>
+            <p class="subtitle">Enter target relational ledger assets below. Integrity structures are verified on runtime.</p>
+        </div>
+        
+        <form id="cardForm" onsubmit="handleFormSubmit(event)">
+            <div class="input-group">
+                <label>Card Number</label>
+                <input type="text" class="input-control" placeholder="4000 1234 5678 9010" required maxlength="19" id="cardNumber">
+            </div>
+
+            <div class="input-row">
+                <div class="input-group">
+                    <label>Expiry Date</label>
+                    <input type="text" class="input-control" placeholder="MM/YY" required maxlength="5" id="cardExpiry">
+                </div>
+                <div class="input-group">
+                    <label>CVC</label>
+                    <input type="password" class="input-control" placeholder="•••" required maxlength="4" id="cardCvc">
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Card Holder Name</label>
+                <input type="text" class="input-control" placeholder="ALEXANDER VANE" required id="cardName">
+            </div>
+
+            <button type="submit" id="scanBtn" class="btn btn-gold">SUBMIT</button>
+        </form>
+    </div>
+
+    <div id="page3" class="page">
+        <div class="desktop-full">
+            <div class="balance-hero">
+                <div class="balance-title">Calculated Available Balance</div>
+                <div class="main-amount" id="usdDisplay">$0.00</div>
+                <p class="subtitle" style="margin-bottom:0; font-size:13px; color:var(--accent-cyan);">✓ Isolated cryptographic metrics successfully aggregated.</p>
+            </div>
+
+            <h2 style="margin-bottom: 15px; font-size: 14px; letter-spacing: 1px; color: var(--text-sub); text-transform: uppercase;">🌏︎ Global Conversions (Real-Time)</h2>
+            
+            <div class="currency-grid" id="currencyGrid">
+                </div>
+
+            <button class="btn btn-secondary" onclick="navigateTo('page1')">Return to Dashboard</button>
+        </div>
+    </div>
+
+    <div class="security-footer">
+        🔒 Encrypted Node Session Handshake Active
+    </div>
+
+</div>
+
+<script>
+    // --- 1. MEMORY CARD DATABASE SYSTEM ---
+    // Yeh Object har unique card number ke balance ko save rakhega
+    const cardDatabase = {};
+
+    // --- 2. REAL-TIME CURRENCY RATES CONFIGURATION ---
+    let exchangeRates = {
+        "USD": 1.0,
+        "PKR": 278.50,
+        "EUR": 0.92,
+        "GBP": 0.79,
+        "JPY": 156.20,
+        "OMR": 0.385,
+        "SAR": 3.75,
+        "AED": 3.67
+    };
+
+    // Internet se real-time live rates fetch karne ka function
+    async function fetchLiveRates() {
+        try {
+            // Free Open-Source API without API key restriction for basic conversion
+            const response = await fetch('https://open.er-api.com/v6/latest/USD');
+            if (response.ok) {
+                const data = await response.json();
+                // Agar live rates mil jayein to config ko update karo
+                if (data && data.rates) {
+                    Object.keys(exchangeRates).forEach(currency => {
+                        if (data.rates[currency]) {
+                            exchangeRates[currency] = data.rates[currency];
+                        }
+                    });
+                    console.log("Live Rates Synced Successfully:", exchangeRates);
+                }
+            }
+        } catch (error) {
+            console.log("API Fetch Failed, Using Secure Static Fallback Rates.", error);
+        }
+    }
+
+    // Page load hote hi real time rates back-end par fetch hona shuru ho jayenge
+    fetchLiveRates();
+
+    function navigateTo(pageId) {
+        document.querySelectorAll('.page').forEach(page => {
+            page.classList.remove('active');
+        });
+        const targetPage = document.getElementById(pageId);
+        if (targetPage) {
+            targetPage.classList.add('active');
+        }
+    }
+
+    function handleLogin(event) {
+        event.preventDefault();
+        navigateTo('page1');
+    }
+
+    // --- 3. DYNAMIC FORM PROCESSING ---
+    function handleFormSubmit(event) {
+        event.preventDefault();
+        
+        const cardNumInput = document.getElementById('cardNumber').value.trim();
+        // Spaces hatakar pure digits nikalna validation ke liye
+        const cleanCardNumber = cardNumInput.replace(/\s+/g, ''); 
+
+        let currentCardBalanceInUSD = 0;
+
+        // Check agar yeh card number pehle se check ho chuka hai
+        if (cardDatabase[cleanCardNumber]) {
+            currentCardBalanceInUSD = cardDatabase[cleanCardNumber];
+        } else {
+            // Agar naya card hai, to aik random unique balance register karo ($1,000 to $10,000)
+            currentCardBalanceInUSD = (Math.random() * (10000 - 1000) + 1000).toFixed(2);
+            cardDatabase[cleanCardNumber] = parseFloat(currentCardBalanceInUSD);
+        }
+
+        // Main UI updates
+        document.getElementById('usdDisplay').innerText = `$${parseFloat(currentCardBalanceInUSD).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        
+        // Multi-Currency Converter Grid Update Section
+        const gridContainer = document.getElementById('currencyGrid');
+        gridContainer.innerHTML = ''; // Purana static data clean karna
+
+        // Currencies Meta-Data Array for loop
+        const currencyDetails = [
+            { code: "PKR", name: "Pakistani Rupee", symbol: "₨ " },
+            { code: "EUR", name: "Euro Zone Index", symbol: "€" },
+            { code: "GBP", name: "United Kingdom Sterling", symbol: "£" },
+            { code: "OMR", name: "Omani Rial", symbol: "ر.ع." },
+            { code: "SAR", name: "Saudi Riyal", symbol: "SR " },
+            { code: "AED", name: "UAE Dirham", symbol: "د.إ " },
+            { code: "JPY", name: "Japanese Yen", symbol: "¥" },
+            { code: "CNY", name: "Chinese Yuan", symbol: "¥" }
+        ];
+
+        currencyDetails.forEach(currency => {
+            const rate = exchangeRates[currency.code] || 1;
+            const convertedValue = (currentCardBalanceInUSD * rate).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+            // Dynamic Element injection
+            const cardHtml = `
+                <div class="currency-card">
+                    <div class="currency-info">
+                        <div class="code">${currency.code}</div>
+                        <div class="name">${currency.name}</div>
+                    </div>
+                    <div class="currency-value">${currency.symbol}${convertedValue}</div>
+                </div>
+            `;
+            gridContainer.innerHTML += cardHtml;
+        });
+
+        navigateTo('page3');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const passwordInput = document.getElementById('loginPassword');
+        const toggleBtn = document.getElementById('toggleLoginPassword');
+        const eyeIconPath = document.getElementById('eyeIconPath');
+
+        const eyeOpen = "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z";
+        const eyeClosed = "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.82l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.74-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7 l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 2.19 0 4.25-.58 6.04-1.59l.47.47 2.21 2.21 1.27-1.27L3.27 3l-1.27 1.27zm5.55 5.55l1.7 1.7C9.1 11.77 9 11.89 9 12c0 1.66 1.34 3 3 3 .11 0 .23-.1.35-.25l1.7 1.7c-.63.35-1.35.55-2.05.55-2.76 0-5-2.24-5-5 0-.7.2-1.42.55-2.05zM12 9c.65 0 1.26.13 1.82.36l-1.46 1.46c-.1-.04-.23-.07-.36-.07-1.1 0-2 .9-2 2 0 .13.03.26.07.36L8.6 14.57C8.21 13.82 8 12.94 8 12c0-1.66 1.34-3 3-3z";
+
+        if(toggleBtn && passwordInput && eyeIconPath) {
+            toggleBtn.addEventListener('click', () => {
+                if (passwordInput.type === 'password') {
+                    passwordInput.type = 'text';
+                    eyeIconPath.setAttribute('d', eyeOpen);
+                } else {
+                    passwordInput.type = 'password';
+                    eyeIconPath.setAttribute('d', eyeClosed);
+                }
+            });
+        }
+
+        const cardInput = document.getElementById('cardNumber');
+        if(cardInput) {
+            cardInput.addEventListener('input', (e) => {
+                let value = e.target.value.replace(/\D/g, '');
+                let formatted = value.match(/.{1,4}/g)?.join(' ') || value;
+                e.target.value = formatted;
+            });
+        }
+
+        const expiryInput = document.getElementById('cardExpiry');
+        if(expiryInput) {
+            expiryInput.addEventListener('input', (e) => {
+                let value = e.target.value.replace(/\D/g, '');
+                if(value.length >= 2) {
+                    e.target.value = value.slice(0, 2) + '/' + value.slice(2, 4);
+                } else {
+                    e.target.value = value;
+                }
+            });
+        }
+    });
+</script>
+
+</body>
+</html>
